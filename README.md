@@ -9,40 +9,70 @@ Viele Schulen bieten den Plan als öffentliche Seite an, vergeben aber keine Log
 
 ## Was es kann
 - **Sensor** mit Schulende, heutigem und nächstem Schultag und einer Liste aller Ausfälle und Änderungen
-- **Wochenansicht** als Grafik, mit Ausfällen (rot) und Änderungen (grün)
-- **Listen-Karte** für heute und den nächsten Schultag
-- **Ansage am Morgen** über Alexa, in verständlichen Sätzen:
-  - „Es fällt aus: Doppelstunde Gesellschaft um 10 Uhr und Mathe um 12 Uhr.“
-  - „Es wird vertreten: die zweite Stunde Gesellschaft um 10 Uhr 45.“
-  - „Heute bleibt alles wie geplant.“
-  - Fallen die ersten Stunden aus, kommt die Ansage entsprechend später (75 Minuten vor der ersten Stunde, frühestens 6:45 Uhr).
-  - Ist niemand zuhause, geht die Meldung aufs Handy statt an Alexa.
-- **Meldung aufs Handy** oder per Alexa, sobald sich neu etwas ändert oder ausfällt
+- **Wochenansicht** als Grafik, mit Ausfällen (rot) und Änderungen (grün), dazu eine **Listen-Karte**
+- **Ansage am Morgen** über Alexa in verständlichen Sätzen, mit Doppelstunden und „fällt aus“, „wird vertreten“, „Änderung“
+  - Fallen die ersten Stunden schon abends aus, kommt die Ansage später (75 Minuten vor der ersten Stunde, frühestens 6:45 Uhr).
+- **Ansage am Abend** für den nächsten Schultag
+- **Meldung bei neuen Ausfällen oder Änderungen**
+- **Verteilung:** Jemand zuhause → Alexa. Niemand zuhause → Handy. Telegram optional immer.
+- **Telegram-Skript:** schickt den Plan als Text, per Knopfdruck oder Automation
+
+Wie alles zusammenspielt, steht in [ERKLAERUNG.md](ERKLAERUNG.md).
 
 ## Voraussetzungen
-- Home Assistant mit Zugriff auf `/config` (Dateieditor oder Samba)
-- Die Schule bietet den öffentlichen Stundenplan an, die Adresse sieht so aus: `https://SERVER.webuntis.com/WebUntis/?school=SCHULE#/basic/timetablePublic`
-- Für die Ansage: [Alexa Media Player](https://github.com/alandtse/alexa_media_player). Für die Handy-Meldung: die Home-Assistant-App.
+- Home Assistant mit Zugriff auf `/config` (Dateieditor, Samba oder SSH)
+- Die Schule bietet den öffentlichen Stundenplan an. Die Adresse sieht so aus: `https://SERVER.webuntis.com/WebUntis/?school=SCHULE#/basic/timetablePublic`. Merke dir `SERVER`, `SCHULE` und den Namen der Klasse (zum Beispiel `5a`).
+- Für die Ansage: [Alexa Media Player](https://github.com/alandtse/alexa_media_player) (über HACS). Für Handy-Meldungen: die Home-Assistant-App. Telegram ist optional.
+
+## Dateien
+
+| Datei | Wofür |
+|---|---|
+| `untis.py` | liest den Plan, schreibt Sensor-Daten und Wochen-Grafik |
+| `configuration_beispiel.yaml` | Sensor für die `configuration.yaml` |
+| `karte_woche.yaml`, `karte_liste.yaml` | Dashboard-Karten |
+| `automationen/morgenansage.yaml` | sagt am Morgen den Tag an |
+| `automationen/abendansage.yaml` | sagt abends den nächsten Tag an und merkt sich den Stand |
+| `automationen/aenderung_melden.yaml` | meldet neue Ausfälle und Vertretungen |
+| `skripte/telegram_stundenplan.yaml` | schickt den Plan als Text an Telegram (optional) |
+
+Mit GitHub: *Code → Download ZIP* oder `git clone`. Ohne GitHub: Die Dateien von Hand anlegen. Es muss nichts installiert werden außer den Dateien.
 
 ## Installation
-1. **Schule eintragen:** `untis.py` nach `/config/scripts/` kopieren und oben `SERVER`, `SCHULE` und `KLASSE` anpassen. Beide Werte stehen in der Adresse der öffentlichen Seite.
-2. **Sensor anlegen:** Den Inhalt von `configuration_beispiel.yaml` in die `configuration.yaml` übernehmen.
-3. **Ordner für die Grafik:** `/config/www/` anlegen, falls er fehlt. Danach Home Assistant neu starten.
-4. **Karten einfügen:** `karte_woche.yaml` (am besten in einer Panel-Ansicht mit einer Karte) und/oder `karte_liste.yaml`.
-5. **Automationen (optional):** Die Dateien aus `automationen/` in Home Assistant anlegen (Automation → ⋮ → In YAML bearbeiten) und die Platzhalter ersetzen:
 
-| Platzhalter | Bedeutung |
+1. **Schule eintragen.** `untis.py` nach `/config/scripts/` kopieren (Ordner anlegen, falls er fehlt). Oben `SERVER`, `SCHULE` und `KLASSE` ändern.
+2. **Skript testen.** `python3 /config/scripts/untis.py` starten. Es muss JSON mit dem Plan erscheinen. Bei einem Fehler stimmt einer der drei Werte nicht.
+3. **Sensor anlegen.** Inhalt von `configuration_beispiel.yaml` in die `configuration.yaml` einfügen, den Ordner `/config/www/` anlegen (falls er fehlt) und Home Assistant neu starten.
+4. **Sensor prüfen.** Unter *Entwicklerwerkzeuge → Zustände* den Sensor `sensor.untis_klasse` suchen. Unter den Attributen müssen `heute`, `naechster` und `aenderungen` stehen.
+5. **Karten einfügen.** Im Dashboard eine Karte *Manuell* anlegen und `karte_woche.yaml` und/oder `karte_liste.yaml` einfügen. Die Wochenansicht passt am besten in eine Ansicht vom Typ *Panel*.
+6. **Helfer anlegen** (nur für die Abendansage): *Einstellungen → Geräte & Dienste → Helfer → Helfer erstellen → Texteingabe*. Name `Untis Beginn morgen`, Minimallänge 0, Maximallänge 100. Es entsteht `input_text.untis_beginn_morgen`.
+7. **Automationen anlegen.** *Einstellungen → Automationen & Szenen → Automation erstellen → ⋮ → In YAML bearbeiten*, Inhalt der Datei einfügen, speichern. Das gilt für Morgenansage, Abendansage und Meldung bei Änderungen.
+8. **Telegram-Skript** (optional): Es ist ein Skript, keine Automation. Es kommt unter *Einstellungen → Automationen & Szenen → Skripte → Skript hinzufügen → ⋮ → In YAML bearbeiten*.
+
+### Platzhalter ersetzen
+
+| Platzhalter | Ersetzen durch |
 |---|---|
-| `DEIN_ECHO` | dein Echo-Gerät, z. B. `media_player.dein_echo` und `notify.alexa_media_dein_echo` |
-| `DEIN_HANDY` | dein Dienst, z. B. `notify.mobile_app_dein_handy` |
+| `sensor.untis_klasse` | dein Sensor, falls du ihn anders genannt hast |
+| `media_player.DEIN_ECHO`, `notify.alexa_media_DEIN_ECHO` | dein Echo-Gerät |
+| `notify.mobile_app_DEIN_HANDY` | dein Handy-Dienst |
 | `group.anwesenheit` | Gruppe oder Person, die anzeigt, ob jemand zuhause ist |
-
-Der Sensor heißt `sensor.untis_klasse`.
+| `123456789` (Telegram) | deine eigene Chat-ID. Niemals öffentlich teilen. Ohne Telegram den Block löschen. |
 
 ## Testen
-- Skript direkt starten: `python3 /config/scripts/untis.py` gibt JSON mit dem Plan aus. Kommt ein Fehler, stimmen meist `SERVER`, `SCHULE` oder `KLASSE` nicht.
-- Die Handy-Automation schickt bei „Aktionen ausführen“ eine Testmeldung.
-- Die Morgenansage wartet bis zur berechneten Zeit. Für einen sofortigen Test den `wait_template`-Schritt kurz auf `{{ true }}` setzen.
+- **Meldung bei Änderungen:** *Automation → ⋮ → Aktionen ausführen* schickt eine Testmeldung.
+- **Morgenansage:** Sie wartet bis zur berechneten Uhrzeit. Für einen sofortigen Test den Schritt `wait_template` kurz auf `{{ true }}` setzen und danach zurückstellen.
+- **Abendansage:** Läuft sofort und spricht nur, wenn am Folgetag Unterricht ist.
+
+## Wenn etwas nicht geht
+
+| Beobachtung | Mögliche Ursache |
+|---|---|
+| Sensor ohne Attribut `aenderungen` | alte `untis.py` im Ordner oder Home Assistant nicht neu gestartet |
+| Skript meldet einen Fehler | `SERVER`, `SCHULE` oder `KLASSE` falsch geschrieben |
+| Wochenkarte zeigt kein Bild | Ordner `/config/www/untis/` fehlt oder das Skript lief noch nicht |
+| Automation läuft, Alexa schweigt | Echo-Name falsch, oder laut Anwesenheitsgruppe ist niemand zuhause (dann geht die Meldung aufs Handy) |
+| Abendansage ändert die Morgenzeit nicht | Helfer `input_text.untis_beginn_morgen` fehlt oder heißt anders |
 
 ## Was wichtig ist
 - **Inoffiziell:** Genutzt wird die Schnittstelle der öffentlichen Webseite. Sie ist nicht dokumentiert, die Schule kann den öffentlichen Plan abschalten und Untis kann die Schnittstelle ändern. Es gibt keine Garantie.
@@ -50,7 +80,7 @@ Der Sensor heißt `sensor.untis_klasse`.
 - **Datenschutz:** Die Grafik unter `/local/untis/plan.svg` ist ohne Anmeldung abrufbar, wenn Home Assistant von außen erreichbar ist. Sie enthält Fächer, Räume und Lehrerkürzel.
 - **Kurse:** Unterricht mit mehreren Klassen (Wahlkurse) wird ausgeblendet. Besuchte Kurse trägst du in `untis.py` bei `MEINE_KURSE` ein.
 - **Schulveranstaltungen** erkennt das Skript an sehr vielen beteiligten Klassen. Solche Einträge können in der Änderungsliste wie Änderungen aussehen.
-- **Fachnamen:** Für die Ansage lassen sich Kürzel in `untis.py` (`NAMEN`) und in der Morgenansage anpassen.
+- **Fachnamen:** Für die Ansage lassen sich Kürzel in `untis.py` (`NAMEN`) und in den Automationen anpassen.
 - **Vertretung:** Als „vertreten“ gilt eine Stunde, wenn Untis eine andere Lehrkraft einträgt. Andere Änderungen (z. B. Raum) heißen „Änderung“.
 
 ## Hinweis

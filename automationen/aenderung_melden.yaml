@@ -1,0 +1,80 @@
+alias: Stundenplan Änderung melden
+mode: queued
+triggers:
+  - trigger: state
+    entity_id: sensor.untis_klasse
+    attribute: aenderungen
+conditions:
+  # Manueller Lauf (kein Trigger) = Test, immer durchlassen
+  - condition: template
+    value_template: >-
+      {% if trigger is defined and trigger.to_state is defined %}
+        {{ trigger.from_state is not none
+           and trigger.from_state.attributes.aenderungen is defined
+           and trigger.to_state.attributes.aenderungen is defined
+           and (trigger.to_state.attributes.aenderungen
+                | reject('in', trigger.from_state.attributes.aenderungen) | list | count > 0) }}
+      {% else %}true{% endif %}
+actions:
+  - variables:
+      neu: >-
+        {% if trigger is defined and trigger.to_state is defined %}
+          {{ trigger.to_state.attributes.aenderungen
+             | reject('in', trigger.from_state.attributes.aenderungen) | list }}
+        {% else %}
+          {{ ['Mi 16.12. 10:00 Mathe entfällt'] }}
+        {% endif %}
+      text: "{{ neu | join('\n') }}"
+      # Fürs Vorlesen: "Mi 16.12. 10:00 Mathe entfällt" -> "Mittwoch um 10 Uhr: Mathe entfällt"
+      sprache: >-
+        {% set tage = {'Mo':'Montag','Di':'Dienstag','Mi':'Mittwoch','Do':'Donnerstag','Fr':'Freitag','Sa':'Samstag','So':'Sonntag'} %}
+        {% set ns = namespace(l=[]) %}
+        {% for e in neu %}
+          {% set m = e | regex_findall_index('^(\\w\\w) (\\d+)\\.(\\d+)\\. (\\d+):(\\d+) (.*)$') %}
+          {% set std = m[3] | int %}{% set min = m[4] | int %}
+          {% set zeit = std ~ ' Uhr' ~ (' ' ~ min if min > 0 else '') %}
+          {% set ns.l = ns.l + [tage.get(m[0], m[0]) ~ ' um ' ~ zeit ~ ': ' ~ m[5]] %}
+        {% endfor %}
+        Achtung, Stundenplan geändert. {{ ns.l | join('. ') }}.
+  # Telegram immer (optional: diesen Block löschen, wenn du kein Telegram nutzt)
+  - action: telegram_bot.send_message
+    data:
+      chat_id:
+        - 123456789  # DEINE Telegram-Chat-ID
+      title: Stundenplan
+      message: "{{ text }}"
+  # Jemand zuhause und tagsüber -> Alexa, sonst Handy
+  - choose:
+      - conditions:
+          - condition: state
+            entity_id: group.anwesenheit
+            state: home
+          - condition: time
+            after: "07:00:00"
+            before: "21:00:00"
+        sequence:
+          - action: media_player.volume_set
+            target:
+              entity_id: media_player.DEIN_ECHO
+            data:
+              volume_level: 0.7
+          - action: notify.alexa_media
+            data:
+              target:
+                - media_player.DEIN_ECHO  # weitere Echos als eigene Zeilen
+              data:
+                type: announce
+              title: SmartHome
+              message: "{{ sprache }}"
+          - delay:
+              seconds: 20
+          - action: media_player.volume_set
+            target:
+              entity_id: media_player.DEIN_ECHO
+            data:
+              volume_level: 0.3
+    default:
+      - action: notify.mobile_app_DEIN_HANDY
+        data:
+          title: Stundenplan
+          message: "{{ text }}"

@@ -1,0 +1,31 @@
+alias: Stundenplan an Telegram senden
+description: Schickt heute und den nächsten Schultag als Text an Telegram. Lässt sich per Button, Automation oder Alexa-Routine starten.
+mode: single
+sequence:
+  - variables:
+      nachricht: >-
+        {% set tage = ['Mo','Di','Mi','Do','Fr','Sa','So'] %}
+        {% set namen = {'D':'Deutsch','Ma':'Mathe','E':'Englisch','Sp':'Sport','BKu':'Kunst','Mu':'Musik','Rel':'Religion','The':'Theater','Kl':'Klassenstunde','LB Gew':'Gesellschaft','NWT':'NWT'} %}
+        {% set ns = namespace(out=[]) %}
+        {% for key, titel in [('heute','Heute'), ('naechster','Nächster Schultag')] %}
+          {% set t = state_attr('sensor.untis_klasse', key) %}
+          {% if t and t.stunden %}
+            {% set d = as_datetime(t.datum) %}
+            {% set zeilen = namespace(l=[]) %}
+            {% for s in t.stunden %}
+              {% set mark = '🔴' if s.ausfall else ('🟢' if s.geaendert else '  ') %}
+              {% set fach = namen.get(s.fach, s.fach) %}
+              {% set zeilen.l = zeilen.l + [s.von ~ ' ' ~ ('%-12s' | format(fach)) ~ ' ' ~ ('%-7s' | format(s.raum)) ~ ' ' ~ mark ~ (' entfällt' if s.ausfall else (' Änderung' if s.geaendert else ''))] %}
+            {% endfor %}
+            {% set kopf = '<b>' ~ titel ~ ' (' ~ tage[d.weekday()] ~ ' ' ~ d.strftime('%d.%m.') ~ ')</b>' ~ (' · ' ~ t.beginn ~ '–' ~ t.ende if t.ende else '') %}
+            {% set ns.out = ns.out + [kopf ~ '\n<pre>' ~ (zeilen.l | join('\n')) ~ '</pre>'] %}
+          {% endif %}
+        {% endfor %}
+        {{ ns.out | join('\n') }}
+  - action: telegram_bot.send_message
+    data:
+      chat_id:
+        - 123456789  # DEINE Telegram-Chat-ID
+      parse_mode: html
+      title: Stundenplan
+      message: "{{ nachricht }}"
