@@ -1,0 +1,12 @@
+command_line:
+  - sensor:
+      name: Untis Klasse
+      unique_id: untis_klasse
+      command: "python3 /config/scripts/untis.py"
+      command_timeout: 45
+      scan_interval: 1800
+      value_template: "{{ value_json.ende }}"
+      json_attributes:
+        - heute
+        - naechster
+        - aenderungen

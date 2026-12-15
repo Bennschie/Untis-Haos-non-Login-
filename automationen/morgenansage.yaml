@@ -1,0 +1,111 @@
+alias: Stundenplan morgens ansagen
+mode: single
+triggers:
+  - trigger: time
+    at: "06:00:00"
+conditions:
+  - condition: time
+    weekday: [mon, tue, wed, thu, fri]
+actions:
+  - action: homeassistant.update_entity
+    target:
+      entity_id: sensor.untis_klasse
+  - delay:
+      seconds: 10
+  # An Ferientagen ohne Unterricht bleibt es still
+  - condition: template
+    value_template: >-
+      {% set t = state_attr('sensor.untis_klasse', 'heute') %}
+      {{ t is not none and t.datum == now().date() | string and t.stunden | count > 0 }}
+  # Ansagezeit: 75 Minuten vor der ersten stattfindenden Stunde, frühestens 06:45.
+  # Fallen die ersten Stunden aus, wird entsprechend später angesagt.
+  - variables:
+      ziel: >-
+        {% set t = state_attr('sensor.untis_klasse', 'heute') %}
+        {% if t.beginn %}
+          {% set m = [t.beginn[:2] | int * 60 + t.beginn[3:5] | int - 75, 6 * 60 + 45] | max %}
+        {% else %}
+          {% set m = 7 * 60 + 30 %}
+        {% endif %}
+        {{ '%02d:%02d' | format(m // 60, m % 60) }}
+  - wait_template: "{{ now().strftime('%H:%M') >= ziel }}"
+    timeout: "03:00:00"
+    continue_on_timeout: false
+  # Kurz vor der Ansage nochmal frisch abrufen, falls sich noch etwas geändert hat
+  - action: homeassistant.update_entity
+    target:
+      entity_id: sensor.untis_klasse
+  - delay:
+      seconds: 10
+  - variables:
+      meldung: >-
+        {% set namen = {'D':'Deutsch','Ma':'Mathe','E':'Englisch','Sp':'Sport','BKu':'Kunst','Mu':'Musik','Rel':'Religion','The':'Theater','Kl':'Klassenstunde','LB Gew':'Gesellschaft','NWT':'N W T','Spf1':'Sprachförderung','Spf2':'Sprachförderung','Spf3':'Sprachförderung','Spf5':'Sprachförderung'} %}
+        {% macro uhr(z) %}{% set h = z[:2] | int %}{% set m = z[3:] | int %}{{ h }} Uhr{% if m %} {{ m }}{% endif %}{% endmacro %}
+        {% set t = state_attr('sensor.untis_klasse', 'heute') %}
+        {% set ns = namespace(b=[]) %}
+        {% for s in t.stunden %}
+          {% set st = 'aus' if s.ausfall else ('vertr' if (s.geaendert and s.lehrer_weg) else ('aend' if s.geaendert else 'ok')) %}
+          {% set last = ns.b[-1] if ns.b else none %}
+          {% if last and last.fach == s.fach and last.vons[-1] == s.von %}
+          {% elif last and last.fach == s.fach and ((s.von[:2] | int * 60 + s.von[3:5] | int) - (last.bis[:2] | int * 60 + last.bis[3:5] | int)) <= 5 %}
+            {% set ns.b = ns.b[:-1] + [{'fach': last.fach, 'bis': s.bis, 'vons': last.vons + [s.von], 'st': last.st + [st]}] %}
+          {% else %}
+            {% set ns.b = ns.b + [{'fach': s.fach, 'bis': s.bis, 'vons': [s.von], 'st': [st]}] %}
+          {% endif %}
+        {% endfor %}
+        {% set ord = ['erste','zweite','dritte','vierte','fünfte','sechste','siebte'] %}
+        {% set k = namespace(aus=[], vertr=[], aend=[]) %}
+        {% for bl in ns.b %}
+          {% set name = namen.get(bl.fach, bl.fach) %}
+          {% set n = bl.st | count %}
+          {% if n > 1 and bl.st | unique | list | count == 1 and bl.st[0] != 'ok' %}
+            {% set txt = ('Doppelstunde ' if n == 2 else n ~ ' Stunden ') ~ name ~ ' um ' ~ uhr(bl.vons[0]) | trim %}
+            {% if bl.st[0] == 'aus' %}{% set k.aus = k.aus + [txt] %}
+            {% elif bl.st[0] == 'vertr' %}{% set k.vertr = k.vertr + [txt] %}
+            {% else %}{% set k.aend = k.aend + [txt] %}{% endif %}
+          {% else %}
+            {% for x in bl.st %}
+              {% if x != 'ok' %}
+                {% set txt = ('die ' ~ ord[loop.index0] ~ ' Stunde ' if n > 1 else '') ~ name ~ ' um ' ~ uhr(bl.vons[loop.index0]) | trim %}
+                {% if x == 'aus' %}{% set k.aus = k.aus + [txt] %}
+                {% elif x == 'vertr' %}{% set k.vertr = k.vertr + [txt] %}
+                {% else %}{% set k.aend = k.aend + [txt] %}{% endif %}
+              {% endif %}
+            {% endfor %}
+          {% endif %}
+        {% endfor %}
+        {% macro liste(l) %}{{ l[:-1] | join(', ') ~ (' und ' if l | count > 1 else '') ~ l[-1] }}{% endmacro %}
+        {% set teile = namespace(l=['Guten Morgen.']) %}
+        {% if not k.aus and not k.vertr and not k.aend %}{% set teile.l = teile.l + ['Heute bleibt alles wie geplant.'] %}{% endif %}
+        {% if k.aus %}{% set teile.l = teile.l + ['Es fällt aus: ' ~ liste(k.aus) | trim ~ '.'] %}{% endif %}
+        {% if k.vertr %}{% set teile.l = teile.l + ['Es wird vertreten: ' ~ liste(k.vertr) | trim ~ '.'] %}{% endif %}
+        {% if k.aend %}{% set teile.l = teile.l + ['Es gibt eine Änderung bei: ' ~ liste(k.aend) | trim ~ '.'] %}{% endif %}
+        {% if t.beginn %}{% set teile.l = teile.l + ['Die Schule geht von ' ~ uhr(t.beginn) | trim ~ ' bis ' ~ uhr(t.ende) | trim ~ '.'] %}{% else %}{% set teile.l = teile.l + ['Heute fällt der Unterricht aus.'] %}{% endif %}
+        {{ teile.l | join(' ') }}
+  # Jemand zuhause -> Alexa, sonst Handy
+  - choose:
+      - conditions:
+          - condition: state
+            entity_id: group.anwesenheit
+            state: home
+        sequence:
+          - action: media_player.volume_set
+            target:
+              entity_id: media_player.DEIN_ECHO
+            data:
+              volume_level: 0.5
+          - action: notify.alexa_media_DEIN_ECHO
+            data:
+              message: "{{ meldung }}"
+          - delay:
+              seconds: 30
+          - action: media_player.volume_set
+            target:
+              entity_id: media_player.DEIN_ECHO
+            data:
+              volume_level: 0.3
+    default:
+      - action: notify.mobile_app_DEIN_HANDY
+        data:
+          title: Stundenplan
+          message: "{{ meldung }}"

@@ -1,0 +1,15 @@
+type: markdown
+title: Stundenplan
+content: |-
+  {% for key, titel in [('heute','Heute'), ('naechster','Nächster Schultag')] %}
+  {% set t = state_attr('sensor.untis_klasse', key) %}
+  {% if t and t.stunden %}
+  ### {{ titel }} ({{ as_datetime(t.datum).strftime('%d.%m.') }}){% if t.ende %} · {{ t.beginn }}–{{ t.ende }}{% endif %}
+
+  | Zeit | Fach | Raum | |
+  |---|---|---|---|
+  {% for s in t.stunden -%}
+  | {{ s.von }} | {% if s.ausfall %}~~{{ s.fach }}~~{% else %}{{ s.fach }}{% endif %} | {{ s.raum }} | {% if s.ausfall %}🔴 Entfall{% elif s.geaendert %}🟢 Änderung{% endif %} |
+  {% endfor %}
+  {% endif %}
+  {% endfor %}
