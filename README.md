@@ -11,8 +11,7 @@ Viele Schulen bieten den Plan als öffentliche Seite an, vergeben aber keine Log
 - **Sensor** mit Schulende, heutigem und nächstem Schultag und einer Liste aller Ausfälle und Änderungen
 - **Wochenansicht** als Grafik, mit Ausfällen (rot) und Änderungen (grün), dazu eine **Listen-Karte**
 - **Ansage am Morgen** über Alexa in verständlichen Sätzen, mit Doppelstunden und „fällt aus“, „wird vertreten“, „Änderung“
-  - Fallen die ersten Stunden schon abends aus, kommt die Ansage später (75 Minuten vor der ersten Stunde, frühestens 6:45 Uhr).
-- **Ansage am Abend** für den nächsten Schultag
+  - Fallen die ersten Stunden aus, kommt die Ansage später (75 Minuten vor der ersten Stunde, die stattfindet, frühestens 6:45 Uhr).
 - **Meldung bei neuen Ausfällen oder Änderungen**
 - **Verteilung:** Jemand zuhause → Alexa. Niemand zuhause → Handy. Telegram optional immer.
 - **Telegram-Skript:** schickt den Plan als Text, per Knopfdruck oder Automation
@@ -32,7 +31,6 @@ Wie alles zusammenspielt, steht in [ERKLAERUNG.md](ERKLAERUNG.md).
 | `configuration_beispiel.yaml` | Sensor für die `configuration.yaml` |
 | `karte_woche.yaml`, `karte_liste.yaml` | Dashboard-Karten |
 | `automationen/morgenansage.yaml` | sagt am Morgen den Tag an |
-| `automationen/abendansage.yaml` | sagt abends den nächsten Tag an und merkt sich den Stand |
 | `automationen/aenderung_melden.yaml` | meldet neue Ausfälle und Vertretungen |
 | `skripte/telegram_stundenplan.yaml` | schickt den Plan als Text an Telegram (optional) |
 
@@ -45,9 +43,8 @@ Mit GitHub: *Code → Download ZIP* oder `git clone`. Ohne GitHub: Die Dateien v
 3. **Sensor anlegen.** Inhalt von `configuration_beispiel.yaml` in die `configuration.yaml` einfügen, den Ordner `/config/www/` anlegen (falls er fehlt) und Home Assistant neu starten.
 4. **Sensor prüfen.** Unter *Entwicklerwerkzeuge → Zustände* den Sensor `sensor.untis_klasse` suchen. Unter den Attributen müssen `heute`, `naechster` und `aenderungen` stehen.
 5. **Karten einfügen.** Im Dashboard eine Karte *Manuell* anlegen und `karte_woche.yaml` und/oder `karte_liste.yaml` einfügen. Die Wochenansicht passt am besten in eine Ansicht vom Typ *Panel*.
-6. **Helfer anlegen** (nur für die Abendansage): *Einstellungen → Geräte & Dienste → Helfer → Helfer erstellen → Texteingabe*. Name `Untis Beginn morgen`, Minimallänge 0, Maximallänge 100. Es entsteht `input_text.untis_beginn_morgen`.
-7. **Automationen anlegen.** *Einstellungen → Automationen & Szenen → Automation erstellen → ⋮ → In YAML bearbeiten*, Inhalt der Datei einfügen, speichern. Das gilt für Morgenansage, Abendansage und Meldung bei Änderungen.
-8. **Telegram-Skript** (optional): Es ist ein Skript, keine Automation. Es kommt unter *Einstellungen → Automationen & Szenen → Skripte → Skript hinzufügen → ⋮ → In YAML bearbeiten*.
+6. **Automationen anlegen.** *Einstellungen → Automationen & Szenen → Automation erstellen → ⋮ → In YAML bearbeiten*, Inhalt der Datei einfügen, speichern. Das gilt für die Morgenansage und die Meldung bei Änderungen.
+7. **Telegram-Skript** (optional): Es ist ein Skript, keine Automation. Es kommt unter *Einstellungen → Automationen & Szenen → Skripte → Skript hinzufügen → ⋮ → In YAML bearbeiten*.
 
 ### Platzhalter ersetzen
 
@@ -62,7 +59,6 @@ Mit GitHub: *Code → Download ZIP* oder `git clone`. Ohne GitHub: Die Dateien v
 ## Testen
 - **Meldung bei Änderungen:** *Automation → ⋮ → Aktionen ausführen* schickt eine Testmeldung.
 - **Morgenansage:** Sie wartet bis zur berechneten Uhrzeit. Für einen sofortigen Test den Schritt `wait_template` kurz auf `{{ true }}` setzen und danach zurückstellen.
-- **Abendansage:** Läuft sofort und spricht nur, wenn am Folgetag Unterricht ist.
 
 ## Wenn etwas nicht geht
 
@@ -72,7 +68,6 @@ Mit GitHub: *Code → Download ZIP* oder `git clone`. Ohne GitHub: Die Dateien v
 | Skript meldet einen Fehler | `SERVER`, `SCHULE` oder `KLASSE` falsch geschrieben |
 | Wochenkarte zeigt kein Bild | Ordner `/config/www/untis/` fehlt oder das Skript lief noch nicht |
 | Automation läuft, Alexa schweigt | Echo-Name falsch, oder laut Anwesenheitsgruppe ist niemand zuhause (dann geht die Meldung aufs Handy) |
-| Abendansage ändert die Morgenzeit nicht | Helfer `input_text.untis_beginn_morgen` fehlt oder heißt anders |
 
 ## Was wichtig ist
 - **Inoffiziell:** Genutzt wird die Schnittstelle der öffentlichen Webseite. Sie ist nicht dokumentiert, die Schule kann den öffentlichen Plan abschalten und Untis kann die Schnittstelle ändern. Es gibt keine Garantie.
