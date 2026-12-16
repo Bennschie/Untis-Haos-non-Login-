@@ -33,7 +33,7 @@ actions:
           {% set m = e | regex_findall_index('^(\\w\\w) (\\d+)\\.(\\d+)\\. (\\d+):(\\d+) (.*)$') %}
           {% set std = m[3] | int %}{% set min = m[4] | int %}
           {% set zeit = std ~ ' Uhr' ~ (' ' ~ min if min > 0 else '') %}
-          {% set ns.l = ns.l + [tage.get(m[0], m[0]) ~ ' um ' ~ zeit ~ ': ' ~ m[5]] %}
+          {% set ns.l = ns.l + [tage.get(m[0], m[0]) ~ ' um ' ~ zeit ~ ': ' ~ (m[5] | regex_replace('(?<=\\d)\\.(?=\\d)', ' '))] %}
         {% endfor %}
         Achtung, Stundenplan geändert. {{ ns.l | join('. ') }}.
   # Telegram immer (optional: diesen Block löschen, wenn du kein Telegram nutzt)
@@ -57,7 +57,7 @@ actions:
             target:
               entity_id: media_player.DEIN_ECHO
             data:
-              volume_level: 0.7
+              volume_level: 0.4
           - action: notify.alexa_media
             data:
               target:

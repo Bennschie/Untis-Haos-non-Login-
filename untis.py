@@ -38,6 +38,7 @@ def stunde(e):
         "bis": e["duration"]["end"][11:16],
         "fach": fach,
         "raum": wert("ROOM"),
+        "raum_alt": ", ".join(x.get("shortName") or "" for x in weg.get("ROOM") or []) if jetzt.get("ROOM") else "",
         "ausfall": "CANCEL" in status,
         "geaendert": status != "REGULAR" and "CANCEL" not in status,
         "kurs": klassen > 0 and not event,
@@ -148,19 +149,44 @@ def zeichne(tage, montag, heute):
 NAMEN = {"D": "Deutsch", "Ma": "Mathe", "E": "Englisch", "Sp": "Sport", "BKu": "Kunst",
          "Mu": "Musik", "Rel": "Religion", "The": "Theater", "Kl": "Klassenstunde", "LB Gew": "Gesellschaft"}
 
+def _min(z):
+    return int(z[:2]) * 60 + int(z[3:5])
+
 def aenderungen(tage, heute):
-    """Alle Ausfälle und Änderungen ab heute als kurze Textzeilen."""
+    """Alle Ausfälle und Änderungen ab heute als sprechbare Textzeilen.
+    Gleiche Stunden direkt hintereinander (Doppelstunde) werden zusammengefasst."""
     liste = []
     for t in tage:
         d = dt.date.fromisoformat(t["datum"])
         if d < heute:
             continue
+        tagname = ("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")[d.weekday()]
+        gruppen = []
         for s in t["stunden"]:
-            if s["ausfall"] or s["geaendert"]:
-                art = "entfällt" if s["ausfall"] else "geändert"
-                tagname = ("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")[d.weekday()]
-                raum = f", Raum {s['raum']}" if s["raum"] and not s["ausfall"] else ""
-                liste.append(f"{tagname} {d:%d.%m.} {s['von']} {NAMEN.get(s['fach'], s['fach'])} {art}{raum}")
+            if not (s["ausfall"] or s["geaendert"]):
+                continue
+            schluessel = (s["fach"], s["ausfall"], s["raum"], s["raum_alt"], s["lehrer_weg"])
+            if gruppen and gruppen[-1]["key"] == schluessel and _min(s["von"]) - _min(gruppen[-1]["bis"]) <= 5:
+                gruppen[-1]["n"] += 1
+                gruppen[-1]["bis"] = s["bis"]
+            else:
+                gruppen.append({"key": schluessel, "s": s, "n": 1, "bis": s["bis"]})
+        for g in gruppen:
+            s, n = g["s"], g["n"]
+            name = NAMEN.get(s["fach"], s["fach"])
+            vorn = "Doppelstunde " if n == 2 else (f"{n} Stunden " if n > 2 else "")
+            if s["ausfall"]:
+                text = f"{vorn}{name} entfällt"
+            else:
+                teile = []
+                if s["lehrer_weg"]:
+                    teile.append("wird vertreten")
+                if s["raum_alt"] and s["raum"] and s["raum"] != s["raum_alt"]:
+                    teile.append(f"jetzt in Raum {s['raum']} statt {s['raum_alt']}")
+                elif s["raum"] and not teile:
+                    teile.append(f"geändert, Raum {s['raum']}")
+                text = f"{vorn}{name} " + (", ".join(teile) if teile else "geändert")
+            liste.append(f"{tagname} {d:%d.%m.} {s['von']} {text}")
     return liste
 
 def main():

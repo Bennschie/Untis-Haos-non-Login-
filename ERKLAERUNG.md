@@ -50,9 +50,10 @@ Gleiche Fächer direkt hintereinander werden zu einer **Doppelstunde** zusammeng
 
 - Beide Stunden fallen aus: „Es fällt aus: Doppelstunde Gesellschaft um 10 Uhr.“
 - Nur die zweite wird vertreten: „Es wird vertreten: die zweite Stunde Gesellschaft um 10 Uhr 45.“
+- Raumwechsel: „Es gibt einen Raumwechsel: Doppelstunde Theater um 8 Uhr jetzt in Raum 4 0 13 statt Aula.“
 - Ohne Änderung: „Heute bleibt alles wie geplant.“
 
-Uhrzeiten werden gesprochen, wie man sie sagt („13 Uhr 30“). Die Kürzel der Fächer stehen in einer Tabelle am Anfang der Automation.
+Für den Raumwechsel merkt sich das Skript den ursprünglichen Raum (`raum_alt`). Raumnummern mit Punkten („4.0.13“) werden mit Leerzeichen gesprochen („4 0 13“). Uhrzeiten werden gesprochen, wie man sie sagt („13 Uhr 30“). Die Kürzel der Fächer stehen in einer Tabelle am Anfang der Automation.
 
 ## 6. Wohin die Meldung geht
 
@@ -60,9 +61,11 @@ Uhrzeiten werden gesprochen, wie man sie sagt („13 Uhr 30“). Die Kürzel der
 2. Ist laut Anwesenheitsgruppe **jemand zuhause**, spricht Alexa. Bei Änderungen im Laufe des Tages geschieht das nur zwischen 7 und 21 Uhr.
 3. Ist **niemand zuhause** oder es ist Nacht, geht die Meldung aufs Handy.
 
+**Lautstärke:** Vor jeder Alexa-Ansage setzen die Automationen die Lautstärke auf 0,4 und danach wieder auf 0,3. Die Werte stehen als `volume_level` in den Automationen.
+
 ## 7. Meldung bei Änderungen
 
-Sobald sich die Liste `aenderungen` am Sensor ändert, vergleicht die Automation die alte mit der neuen Liste und meldet nur die **neuen Einträge**. Nach einem Neustart oder bei einem Abruffehler bleibt sie still, weil dann die alte Liste fehlt.
+Sobald sich die Liste `aenderungen` am Sensor ändert, vergleicht die Automation die alte mit der neuen Liste und meldet nur die **neuen Einträge**. Nach einem Neustart oder bei einem Abruffehler bleibt sie still, weil dann die alte Liste fehlt. Aufeinanderfolgende Stunden mit gleicher Änderung stehen als eine Zeile in der Liste („Doppelstunde Theater jetzt in Raum 4.0.13 statt Aula“), deshalb kommt pro Doppelstunde nur eine Meldung.
 
 ## Grenzen
 

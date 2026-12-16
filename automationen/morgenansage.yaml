@@ -46,21 +46,21 @@ actions:
   - variables:
       meldung: >-
         {% set namen = {'D':'Deutsch','Ma':'Mathe','E':'Englisch','Sp':'Sport','BKu':'Kunst','Mu':'Musik','Rel':'Religion','The':'Theater','Kl':'Klassenstunde','LB Gew':'Gesellschaft','NWT':'N W T','Spf1':'Sprachförderung','Spf2':'Sprachförderung','Spf3':'Sprachförderung','Spf5':'Sprachförderung'} %}
-        {% macro uhr(z) %}{% set h = z[:2] | int %}{% set m = z[3:] | int %}{{ h }} Uhr{% if m %} {{ m }}{% endif %}{% endmacro %}
+        {% macro rm(x) %}{{ x | regex_replace('(?<=\\d)\\.(?=\\d)', ' ') }}{% endmacro %} {% macro uhr(z) %}{% set h = z[:2] | int %}{% set m = z[3:] | int %}{{ h }} Uhr{% if m %} {{ m }}{% endif %}{% endmacro %}
         {% set t = state_attr('sensor.untis_klasse', 'heute') %}
         {% set ns = namespace(b=[]) %}
         {% for s in t.stunden %}
-          {% set st = 'aus' if s.ausfall else ('vertr' if (s.geaendert and s.lehrer_weg) else ('aend' if s.geaendert else 'ok')) %}
+          {% set st = 'aus' if s.ausfall else ('vertr' if (s.geaendert and s.lehrer_weg) else ('raum' if (s.geaendert and s.raum_alt and s.raum != s.raum_alt) else ('aend' if s.geaendert else 'ok'))) %}
           {% set last = ns.b[-1] if ns.b else none %}
           {% if last and last.fach == s.fach and last.vons[-1] == s.von %}
           {% elif last and last.fach == s.fach and ((s.von[:2] | int * 60 + s.von[3:5] | int) - (last.bis[:2] | int * 60 + last.bis[3:5] | int)) <= 5 %}
-            {% set ns.b = ns.b[:-1] + [{'fach': last.fach, 'bis': s.bis, 'vons': last.vons + [s.von], 'st': last.st + [st]}] %}
+            {% set ns.b = ns.b[:-1] + [{'fach': last.fach, 'bis': s.bis, 'vons': last.vons + [s.von], 'st': last.st + [st], 'raum': last.raum, 'alt': last.alt}] %}
           {% else %}
-            {% set ns.b = ns.b + [{'fach': s.fach, 'bis': s.bis, 'vons': [s.von], 'st': [st]}] %}
+            {% set ns.b = ns.b + [{'fach': s.fach, 'bis': s.bis, 'vons': [s.von], 'st': [st], 'raum': s.raum, 'alt': s.raum_alt}] %}
           {% endif %}
         {% endfor %}
         {% set ord = ['erste','zweite','dritte','vierte','fünfte','sechste','siebte'] %}
-        {% set k = namespace(aus=[], vertr=[], aend=[]) %}
+        {% set k = namespace(aus=[], vertr=[], raum=[], aend=[]) %}
         {% for bl in ns.b %}
           {% set name = namen.get(bl.fach, bl.fach) %}
           {% set n = bl.st | count %}
@@ -68,6 +68,7 @@ actions:
             {% set txt = ('Doppelstunde ' if n == 2 else n ~ ' Stunden ') ~ name ~ ' um ' ~ uhr(bl.vons[0]) | trim %}
             {% if bl.st[0] == 'aus' %}{% set k.aus = k.aus + [txt] %}
             {% elif bl.st[0] == 'vertr' %}{% set k.vertr = k.vertr + [txt] %}
+            {% elif bl.st[0] == 'raum' %}{% set k.raum = k.raum + [txt ~ ' jetzt in Raum ' ~ rm(bl.raum) | trim ~ (' statt ' ~ rm(bl.alt) | trim if bl.alt else '')] %}
             {% else %}{% set k.aend = k.aend + [txt] %}{% endif %}
           {% else %}
             {% for x in bl.st %}
@@ -75,6 +76,7 @@ actions:
                 {% set txt = ('die ' ~ ord[loop.index0] ~ ' Stunde ' if n > 1 else '') ~ name ~ ' um ' ~ uhr(bl.vons[loop.index0]) | trim %}
                 {% if x == 'aus' %}{% set k.aus = k.aus + [txt] %}
                 {% elif x == 'vertr' %}{% set k.vertr = k.vertr + [txt] %}
+                {% elif x == 'raum' %}{% set k.raum = k.raum + [txt ~ ' jetzt in Raum ' ~ rm(bl.raum) | trim ~ (' statt ' ~ rm(bl.alt) | trim if bl.alt else '')] %}
                 {% else %}{% set k.aend = k.aend + [txt] %}{% endif %}
               {% endif %}
             {% endfor %}
@@ -82,9 +84,9 @@ actions:
         {% endfor %}
         {% macro liste(l) %}{{ l[:-1] | join(', ') ~ (' und ' if l | count > 1 else '') ~ l[-1] }}{% endmacro %}
         {% set teile = namespace(l=['Guten Morgen.']) %}
-        {% if not k.aus and not k.vertr and not k.aend %}{% set teile.l = teile.l + ['Heute bleibt alles wie geplant.'] %}{% endif %}
+        {% if not k.aus and not k.vertr and not k.raum and not k.aend %}{% set teile.l = teile.l + ['Heute bleibt alles wie geplant.'] %}{% endif %}
         {% if k.aus %}{% set teile.l = teile.l + ['Es fällt aus: ' ~ liste(k.aus) | trim ~ '.'] %}{% endif %}
-        {% if k.vertr %}{% set teile.l = teile.l + ['Es wird vertreten: ' ~ liste(k.vertr) | trim ~ '.'] %}{% endif %}
+        {% if k.vertr %}{% set teile.l = teile.l + ['Es wird vertreten: ' ~ liste(k.vertr) | trim ~ '.'] %}{% endif %} {% if k.raum %}{% set teile.l = teile.l + ['Es gibt einen Raumwechsel: ' ~ liste(k.raum) | trim ~ '.'] %}{% endif %}
         {% if k.aend %}{% set teile.l = teile.l + ['Es gibt eine Änderung bei: ' ~ liste(k.aend) | trim ~ '.'] %}{% endif %}
         {% if t.beginn %}{% set teile.l = teile.l + ['Die Schule geht von ' ~ uhr(t.beginn) | trim ~ ' bis ' ~ uhr(t.ende) | trim ~ '.'] %}{% else %}{% set teile.l = teile.l + ['Heute fällt der Unterricht aus.'] %}{% endif %}
         {{ teile.l | join(' ') }}
@@ -106,7 +108,7 @@ actions:
             target:
               entity_id: media_player.DEIN_ECHO
             data:
-              volume_level: 0.5
+              volume_level: 0.4
           - action: notify.alexa_media_DEIN_ECHO
             data:
               message: "{{ meldung }}"

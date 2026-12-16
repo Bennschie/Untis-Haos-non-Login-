@@ -10,7 +10,7 @@ Viele Schulen bieten den Plan als öffentliche Seite an, vergeben aber keine Log
 ## Was es kann
 - **Sensor** mit Schulende, heutigem und nächstem Schultag und einer Liste aller Ausfälle und Änderungen
 - **Wochenansicht** als Grafik, mit Ausfällen (rot) und Änderungen (grün), dazu eine **Listen-Karte**
-- **Ansage am Morgen** über Alexa in verständlichen Sätzen, mit Doppelstunden und „fällt aus“, „wird vertreten“, „Änderung“
+- **Ansage am Morgen** über Alexa in verständlichen Sätzen, mit Doppelstunden und „fällt aus“, „wird vertreten“, „Raumwechsel“, „Änderung“
   - Fallen die ersten Stunden schon abends aus, kommt die Ansage später (75 Minuten vor der ersten Stunde, frühestens 6:45 Uhr).
 - **Ansage am Abend** für den nächsten Schultag
 - **Meldung bei neuen Ausfällen oder Änderungen**
@@ -81,7 +81,8 @@ Mit GitHub: *Code → Download ZIP* oder `git clone`. Ohne GitHub: Die Dateien v
 - **Kurse:** Unterricht mit mehreren Klassen (Wahlkurse) wird ausgeblendet. Besuchte Kurse trägst du in `untis.py` bei `MEINE_KURSE` ein.
 - **Schulveranstaltungen** erkennt das Skript an sehr vielen beteiligten Klassen. Solche Einträge können in der Änderungsliste wie Änderungen aussehen.
 - **Fachnamen:** Für die Ansage lassen sich Kürzel in `untis.py` (`NAMEN`) und in den Automationen anpassen.
-- **Vertretung:** Als „vertreten“ gilt eine Stunde, wenn Untis eine andere Lehrkraft einträgt. Andere Änderungen (z. B. Raum) heißen „Änderung“.
+- **Vertretung:** Als „vertreten“ gilt eine Stunde, wenn Untis eine andere Lehrkraft einträgt. Ein **Raumwechsel** wird als „jetzt in Raum X statt Y“ angesagt. Andere Änderungen heißen „Änderung“.
+- **Lautstärke:** Die Automationen setzen vor der Ansage `volume_level: 0.4` und danach 0.3. Beide Werte stehen in jeder Automation und lassen sich anpassen.
 
 ## Hinweis
 Kein Projekt der Untis GmbH. Die Nutzung erfolgt auf eigene Verantwortung. Lizenz: MIT.
