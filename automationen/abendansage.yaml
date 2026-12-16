@@ -1,5 +1,5 @@
 alias: Stundenplan abends ansagen
-description: 21:00 Uhr - sagt den Plan für den nächsten Schultag an, wenn morgen Unterricht ist.
+description: 21:00 Uhr - sagt den Plan für morgen an und merkt sich den Stand. Die Morgenansage richtet sich danach.
 mode: single
 triggers:
   - trigger: time
@@ -10,6 +10,14 @@ actions:
       entity_id: sensor.untis_klasse
   - delay:
       seconds: 10
+  # Stand merken (immer, auch wenn morgen keine Schule ist): Datum|Beginn
+  - action: input_text.set_value
+    target:
+      entity_id: input_text.untis_beginn_morgen
+    data:
+      value: >-
+        {% set n = state_attr('sensor.untis_klasse', 'naechster') %}
+        {{ (n.datum ~ '|' ~ (n.beginn or '')) if n else '' }}
   # Nur ansagen, wenn morgen wirklich Unterricht ist
   - condition: template
     value_template: >-

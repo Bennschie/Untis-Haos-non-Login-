@@ -18,15 +18,21 @@ actions:
       {% set t = state_attr('sensor.untis_klasse', 'heute') %}
       {{ t is not none and t.datum == now().date() | string and t.stunden | count > 0 }}
   # Ansagezeit: 75 Minuten vor der ersten stattfindenden Stunde, frühestens 06:45.
-  # Fallen die ersten Stunden aus, wird entsprechend später angesagt.
+  # Maßgeblich ist der Plan von gestern 21:30 (da ging sie ins Bett), nicht der von heute früh:
+  # Fiel schon abends die erste Stunde aus, darf sie länger schlafen -> spätere Ansage.
+  # Kam die Änderung erst in der Nacht, bleibt es bei der frühen Ansage (sie steht ja früh auf).
+  # Ist heute früher Unterricht als gestern Abend gedacht, zählt der frühere Zeitpunkt.
   - variables:
       ziel: >-
         {% set t = state_attr('sensor.untis_klasse', 'heute') %}
-        {% if t.beginn %}
-          {% set m = [t.beginn[:2] | int * 60 + t.beginn[3:5] | int - 75, 6 * 60 + 45] | max %}
+        {% set cur = (([t.beginn[:2] | int * 60 + t.beginn[3:5] | int - 75, 405] | max) if t.beginn else 450) %}
+        {% set p = states('input_text.untis_beginn_morgen').split('|') %}
+        {% if p | count == 2 and p[0] == now().date() | string %}
+          {% set snap = (([p[1][:2] | int * 60 + p[1][3:5] | int - 75, 405] | max) if p[1] else 450) %}
         {% else %}
-          {% set m = 7 * 60 + 30 %}
+          {% set snap = 405 %}
         {% endif %}
+        {% set m = [cur, snap] | min %}
         {{ '%02d:%02d' | format(m // 60, m % 60) }}
   - wait_template: "{{ now().strftime('%H:%M') >= ziel }}"
     timeout: "03:00:00"

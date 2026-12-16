@@ -27,19 +27,22 @@ Außerdem zeichnet das Skript die Wochenansicht als SVG-Datei nach `/config/www/
 
 ## 3. Die Morgenansage
 
-Die Automation startet früh (6:00 Uhr), ruft den Plan frisch ab und rechnet aus, wann sie sprechen soll: **75 Minuten vor der ersten Stunde, die wirklich stattfindet**, aber nicht vor 6:45 Uhr. Fällt die erste Stunde aus, kommt die Ansage später. Kurz vor der Ansage wird der Plan noch einmal abgerufen, damit der aktuelle Stand im Text steht.
+Die Automation startet früh (6:00 Uhr) und rechnet aus, wann sie sprechen soll: **75 Minuten vor der ersten Stunde, die wirklich stattfindet**, aber nicht vor 6:45 Uhr. Fällt die erste Stunde aus, kommt die Ansage später.
 
-| Erste stattfindende Stunde | Ansagezeit |
+Ändert sich der Plan erst in der Nacht, steht ein Kind trotzdem früh auf, weil es abends noch den alten Stand kannte. Deshalb zählt der **frühere** von zwei Zeitpunkten: der aus dem aktuellen Plan und der aus dem Stand vom Abend.
+
+| Situation | Ansagezeit |
 |---|---|
-| 8:00 Uhr | 6:45 Uhr |
-| 9:50 Uhr | 8:35 Uhr |
-| ganzer Tag fällt aus | 7:30 Uhr |
+| Abends schon bekannt: Unterricht beginnt erst um 9:50 Uhr | 8:35 Uhr |
+| Erst in der Nacht geändert (abends galt 8:00 Uhr) | 6:45 Uhr |
+| Heute früher Unterricht als abends gedacht | 6:45 Uhr |
+| Kein Merker vom Abend vorhanden | 6:45 Uhr |
 
-**Hinweis:** Die Zeit richtet sich nach dem Plan am frühen Morgen. Ändert sich der Plan erst in der Nacht, kann die Ansage später kommen, als jemand aufsteht.
+Kurz vor der Ansage ruft die Automation den Plan noch einmal frisch ab.
 
 ## 4. Die Abendansage
 
-Um 21:00 Uhr sagt eine zweite Automation den Plan für den **nächsten Schultag** an, aber nur, wenn morgen Unterricht ist. Der Text folgt denselben Regeln wie am Morgen („Morgen fällt aus: …“, „Morgen bleibt alles wie geplant.“) und sie nutzt dieselbe Verteilung auf Alexa, Handy und Telegram.
+Um 21:00 Uhr speichert die Automation im Helfer `input_text.untis_beginn_morgen` das Datum und den Beginn der ersten Stunde von morgen, zum Beispiel `2026-12-16|09:50`. Daran erkennt die Morgenansage, was am Abend schon bekannt war. Danach sagt sie den Plan für morgen an, aber nur, wenn morgen Unterricht ist.
 
 ## 5. Der Text der Ansage
 
