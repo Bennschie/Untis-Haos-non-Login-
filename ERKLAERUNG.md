@@ -37,7 +37,11 @@ Die Automation startet früh (6:00 Uhr), ruft den Plan frisch ab und rechnet aus
 
 **Hinweis:** Die Zeit richtet sich nach dem Plan am frühen Morgen. Ändert sich der Plan erst in der Nacht, kann die Ansage später kommen, als jemand aufsteht.
 
-## 4. Der Text der Ansage
+## 4. Die Abendansage
+
+Um 21:00 Uhr sagt eine zweite Automation den Plan für den **nächsten Schultag** an, aber nur, wenn morgen Unterricht ist. Der Text folgt denselben Regeln wie am Morgen („Morgen fällt aus: …“, „Morgen bleibt alles wie geplant.“) und sie nutzt dieselbe Verteilung auf Alexa, Handy und Telegram.
+
+## 5. Der Text der Ansage
 
 Gleiche Fächer direkt hintereinander werden zu einer **Doppelstunde** zusammengefasst:
 
@@ -47,13 +51,13 @@ Gleiche Fächer direkt hintereinander werden zu einer **Doppelstunde** zusammeng
 
 Uhrzeiten werden gesprochen, wie man sie sagt („13 Uhr 30“). Die Kürzel der Fächer stehen in einer Tabelle am Anfang der Automation.
 
-## 5. Wohin die Meldung geht
+## 6. Wohin die Meldung geht
 
 1. **Telegram** bekommt sie immer (optional).
 2. Ist laut Anwesenheitsgruppe **jemand zuhause**, spricht Alexa. Bei Änderungen im Laufe des Tages geschieht das nur zwischen 7 und 21 Uhr.
 3. Ist **niemand zuhause** oder es ist Nacht, geht die Meldung aufs Handy.
 
-## 6. Meldung bei Änderungen
+## 7. Meldung bei Änderungen
 
 Sobald sich die Liste `aenderungen` am Sensor ändert, vergleicht die Automation die alte mit der neuen Liste und meldet nur die **neuen Einträge**. Nach einem Neustart oder bei einem Abruffehler bleibt sie still, weil dann die alte Liste fehlt.
 
